@@ -391,7 +391,7 @@ if int(os.environ.get('EXPORT','0')):
       'gating':(_GATING_UNGATED if UNGATED else {'variable':'qT [GeV]','full_reweight_below':120,'window_GeV':[120,200],'his_region_above':200,
         'beta(qT)':'b = 1 - (6 t^5 - 15 t^4 + 10 t^3),  t = clip((qT-120)/80, 0, 1)   [1 below 120, 0 above 200]',
         'combine':'w = b*w_rew + (1-b)*w0*s_i ;  w_rew = w0*exp(logit - log_norm_shift) ;  s_i = your event-level tail factor (s_i=1 => revert to prior)',
-        'why':'qT=200 GeV is the edge of the N4LLp+N3LO prediction; q0=120 is where its theory-stat reaches ~5% (~size of the correction). taper systematic = 0.21x theory band.'}),
+        'why':'qT=200 GeV is the edge of the N4LLp+N3LO prediction; q0=120 is where its theory-stat reaches ~5% (~size of the correction). other windows and shapes of the taper change the spectra in the window by less than the calculation's statistical uncertainty there.'}),
       'health':_health,
       'closure':(f'MEASURED on all {NEV:,} events with the lambdas in this file: the {K} moments of '
                  f'this set are reproduced to median {np.median(_rel):.3f}% / max {_rel.max():.3f}%; '

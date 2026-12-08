@@ -224,9 +224,9 @@ prior* on any validation distribution.
 
 The rate factor `rate.K` sets the absolute scale, `sigma_calc / sigma_prior`. Every fitted
 moment is normalised by the total rate, so `K` never enters the fit and changes no normalised
-distribution. It is applied where the calculation is in control: `reweight()` multiplies the
-reweighted branch and leaves the generator's tail above the hand-off alone (`rate_tail=True`
-scales every event). `rate.sigma_calc_pb` and `rate.per_scheme[s].sigma_calc_pb` ship for every
+distribution. As in Eq. (11) of the paper, `reweight()` applies it to every event, the
+generator's tail above the hand-off and the higher multiplicities included, so the sample carries
+the total rate of the calculation (`rate_tail=False` scales the reweighted branch only). `rate.sigma_calc_pb` and `rate.per_scheme[s].sigma_calc_pb` ship for every
 setup; `K` is filled in wherever the prior's cross section is known: for POWHEG from the stored
 per-event weights in pb, for the Sherpa setups from the trials column when the sample dumps
 it (`sigma = sum(weights)/sum(trials)`, `rate.sigma_prior_source` says so); otherwise supply

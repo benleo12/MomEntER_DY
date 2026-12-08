@@ -5,7 +5,7 @@ Two levels:
   L1  self-contained (no prior needed): parse every delivered lambda_export.json,
       apply to random events and to the corners of phase space (zero acoplanarity, q_T far
       above the hand-off, m_ll at the edge), check that every weight is finite, that the
-      weight reverts to the prior above the hand-off, that the multiplicity restriction
+      weight reverts to the prior, times K, above the hand-off, that the multiplicity restriction
       holds on every path, and that bad inputs are refused.  It cannot check the
       normalization, which needs the prior (L2).  Run:  python verify.py
 
@@ -31,20 +31,21 @@ def level1():
         w0 = rng.normal(1, 0.1, n); m = rng.uniform(60, 120, n)
         qT = rng.exponential(20, n); dphi = rng.uniform(1e-3, 3.0, n)
         w = reweight(w0, qT, m, dphi, energy=energy)
+        Kd = d.get("rate", {}).get("K") or 1.0        # K scales every event (Eq. (11))
         finite = bool(np.all(np.isfinite(w)))
         hi = float(d["gating"]["window_GeV"][1])
         gated = d["gating"].get("applied", True) and hi < 1e6
-        revert = bool(np.allclose(w[qT > hi], w0[qT > hi])) if gated else True
+        revert = bool(np.allclose(w[qT > hi], Kd * w0[qT > hi])) if gated else True
         # corners: zero and maximal acoplanarity, q_T far beyond the hand-off, m_ll at the edge
         cq = np.array([1200., 150., 150., 0.01, 2000., 50., 199.]); cm = np.array([91., 91., 91., 40., 60., 40., 91.])
         cd = np.array([0., 0., np.pi, 1e-9, 0.5, 3.0, 0.])
         wc = reweight(np.ones(7), cq, cm, cd, energy=energy)
-        corners = bool(np.all(np.isfinite(wc))) and (not gated or bool(np.allclose(wc[cq > hi], 1.0)))
+        corners = bool(np.all(np.isfinite(wc))) and (not gated or bool(np.allclose(wc[cq > hi], Kd)))
         # the multiplicity restriction must hold with and without the hand-off, and keep the tail weight
         wr = reweight(np.ones(2), np.array([50., 50.]), np.array([91., 91.]), np.array([0.3, 0.3]), energy=energy, njet=np.array([2, 0]))
         wg = reweight(np.ones(2), np.array([50., 50.]), np.array([91., 91.]), np.array([0.3, 0.3]), energy=energy, njet=np.array([2, 0]), gate=False)
         wtl = reweight(np.ones(1), np.array([50.]), np.array([91.]), np.array([0.3]), energy=energy, njet=np.array([2]), w0_tail=np.array([2.0]))
-        restrict = bool(wr[0] == 1.0 and wg[0] == 1.0 and wtl[0] == 2.0 and wr[1] != 1.0)
+        restrict = bool(np.isclose(wr[0], Kd) and np.isclose(wg[0], Kd) and np.isclose(wtl[0], 2.0 * Kd) and not np.isclose(wr[1], Kd))
         refused = 0
         for bad in ((np.array([1.]), np.array([10.]), np.array([0.]), np.array([0.3])), (np.array([1.]), np.array([10.]), np.array([91.]), np.array([-0.01]))):
             try: reweight(*bad, energy=energy)
@@ -68,7 +69,7 @@ def level2(prior_dir, ref_npz, energy, n=2_000_000):
     ref = np.load(ref_npz)['weights'][:n].astype(float)
     K = json.load(open(_default(energy))).get('rate', {}).get('K') or 1.0
     wa = reweight(w0, pT, m, dd, energy=energy, rate=False)   # the pipeline's per-event weights carry no K
-    wk = reweight(w0, pT, m, dd, energy=energy)               # delivered: K on the reweighted branch
+    wk = reweight(w0, pT, m, dd, energy=energy)               # delivered: K on every event
     bulk = (pT < 120) & (np.abs(ref) > 1e-30)
     rel = np.abs(ref[bulk] - wa[bulk]) / np.abs(ref[bulk])    # no rescaling: C and the lambdas must be exact
     ok_shape = bool(np.median(rel) < 1e-6 and np.percentile(rel, 99) < 1e-4)

@@ -10,9 +10,10 @@ time. The per-event reweighting is
 where log_norm_shift is a fixed constant (stored in the file) that already sets the
 normalization (sum w_rew = sum w0): the fit transfers the SHAPE of the calculation.
 The calculation's total rate enters as the overall factor K = sigma_calc/sigma_prior
-(the "rate" block of the file; per scheme K_s), applied where the calculation is in
-control, i.e. to the reweighted branch below the hand-off (rate_tail=True scales the
-generator's tail as well, rate=False drops K). Self-contained: reads only a lambda_export.json.
+(the "rate" block of the file; per scheme K_s). As in Eq. (11) of the paper it scales every
+event, the generator's tail above the hand-off and the higher multiplicities included, so the
+sample carries the total rate of the calculation (rate_tail=False applies it to the reweighted
+branch only, rate=False drops K). Self-contained: reads only a lambda_export.json.
 
 For each event you supply four numbers:
     w0       generator weight
@@ -78,7 +79,7 @@ def features(names, rt, dphi):
 
 
 def _apply(w0, qT, m_ll, dphi_ll, names, lam, C, gat, gate=True, w0_tail=None, K=1.0,
-           njet=None, njet_max=1, rate_tail=False):
+           njet=None, njet_max=1, rate_tail=True):
     w0, qT, m_ll, dphi_ll = (np.asarray(x, dtype=float) for x in (w0, qT, m_ll, dphi_ll))
     if np.any(~(m_ll > 0)):
         raise ValueError("m_ll must be > 0 for every event")
@@ -105,12 +106,11 @@ def _apply(w0, qT, m_ll, dphi_ll, names, lam, C, gat, gate=True, w0_tail=None, K
     # w0_tail=w0_V) combined as the generator prescribes. The theory schemes revert to the
     # central prior in the tail (resummation is off there), the generator variations act
     # only in the tail, so the two tile the phase space without double counting.
-    # The rate factor belongs where the calculation is in control.  Above the hand-off the sample is
-    # the generator's, and its rate there is set by the Z+jets matrix elements, not by an inclusive
-    # K-factor, so by default K multiplies the reweighted branch only (rate_tail=False).  The total
-    # rate of the sample is then K x (bulk) + (tail) rather than sigma_calc.  rate_tail=True restores
-    # the older behaviour of scaling every event.  Both agree when there is no hand-off (POWHEG,
-    # delivered ungated) or when K is 1.
+    # The rate factor normalizes the whole sample to the total rate of the calculation, as in
+    # Eq. (11) of the paper and in the paper's samples: by default (rate_tail=True) it scales every
+    # event, the tail above the hand-off and the higher multiplicities included.  rate_tail=False
+    # applies it to the reweighted branch only, so the total rate is K x (bulk) + (tail) instead of
+    # sigma_calc.  Both agree when there is no hand-off (POWHEG, delivered ungated) or when K is 1.
     w = (K * beta) * w_rew + (1.0 - beta) * (K * wt if rate_tail else wt)
     return _restrict(w, (K if rate_tail else 1.0) * wt, njet, njet_max)
 
@@ -132,14 +132,14 @@ def _restrict(w, w_prior, njet, njet_max):
     return np.where(np.asarray(njet) <= njet_max, w, w_prior)
 
 
-def reweight(w0, qT, m_ll, dphi_ll, energy="13TeV", jpath=None, gate=True, w0_tail=None, rate=True, njet=None, njet_max=1, rate_tail=False):
+def reweight(w0, qT, m_ll, dphi_ll, energy="13TeV", jpath=None, gate=True, w0_tail=None, rate=True, njet=None, njet_max=1, rate_tail=True):
     """Central reweighting. `energy` in {"13TeV","13p6TeV"}, or pass an explicit jpath.
     `w0_tail`: optional generator variation weight used in the tail branch of the
     hand-off (e.g. one member of the sample's 7-point muR/muF variation set).
     `njet`: optional per-event multiplicity of the hard process.  For a multi-jet merged prior,
     pass it to apply the weight only to the 0-jet and 1-jet contributions (see _restrict).
-    `rate_tail`: by default the rate factor K is applied only where the calculation is in control
-    (the reweighted branch); set True to scale every event, including the generator's tail."""
+    `rate_tail`: by default the rate factor K scales every event, as in the paper; set False to
+    apply it to the reweighted branch only."""
     d = _load(jpath or _default(energy))
     K = (d.get('rate', {}).get('K') or 1.0) if rate else 1.0   # null K (rate not certified) -> 1
     return _apply(w0, qT, m_ll, dphi_ll, d['moments'],
@@ -148,7 +148,7 @@ def reweight(w0, qT, m_ll, dphi_ll, energy="13TeV", jpath=None, gate=True, w0_ta
 
 
 def reweight_scheme(w0, qT, m_ll, dphi_ll, scheme='central',
-                    energy="13TeV", jpath=None, gate=True, w0_tail=None, rate=True, njet=None, njet_max=1, rate_tail=False):
+                    energy="13TeV", jpath=None, gate=True, w0_tail=None, rate=True, njet=None, njet_max=1, rate_tail=True):
     """One scale/NP scheme (scheme='central','2MuR',...). Repeat over all schemes, histogram
     each, and pass the histograms to theory_band() for the band (per-scale quadrature, the
     calculation's rule; NOT the envelope over the 29 schemes). With generator tail variations add
